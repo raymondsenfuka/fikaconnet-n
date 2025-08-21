@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Book New Delivery | FikaConnect</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"></script>
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js"></script>
+</head>
+<style>
+    /* Paste the existing CSS here */
+    :root {
+        --bg-light: #f8f9fa;
+        --bg-dark: #121212;
+        --text-light: #fff;
+        --text-dark: #222;
+        --primary: #007bff;
+        --secondary: #6c757d;
+        --success: #28a745;
+        --danger: #dc3545;
+        --warning: #ffc107;
+        --info: #17a2b8;
+        --border-color: #e0e0e0;
+        --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        --btn-primary-bg: #007bff;
+        --btn-primary-hover-bg: #0056b3;
+    }
+
+    [data-theme='dark'] {
+        --bg-light: #121212;
+        --bg-dark: #1e1e1e;
+        --text-light: #f8f9fa;
+        --text-dark: #fff;
+        --primary: #4c8bf5;
+        --secondary: #aaa;
+        --border-color: #333;
+        --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        --btn-primary-bg: #4c8bf5;
+        --btn-primary-hover-bg: #1c5fd6;
+    }
+
+    body {
+        font-family: 'Poppins', sans-serif;
+        background-color: var(--bg-light);
+        margin: 0;
+        padding: 0;
+        color: var(--text-dark);
+        transition: background-color 0.3s, color 0.3s;
+    }
+
+    .container {
+        max-width: 800px;
+        margin: 20px auto;
+        padding: 20px;
+        background-color: var(--bg-dark);
+        border-radius: 12px;
+        box-shadow: var(--card-shadow);
+    }
+
+    h1, h2 {
+        color: var(--primary);
+        text-align: center;
+        margin-bottom: 20px;
+    }
+    
+    .logo {
+        text-align: center;
+        margin-bottom: 20px;
+    }
+    
+    .logo img {
+        width: 150px;
+        height: auto;
+    }
+
+    /* Form and sections */
+    .form-group {
+        margin-bottom: 15px;
+    }
+
+    label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: 500;
+        color: var(--text-light);
+    }
+
+    input, select, textarea {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        box-sizing: border-box;
+        background-color: var(--bg-light);
+        color: var(--text-dark);
+        font-family: inherit;
+    }
+
+    input[type="radio"] {
+        width: auto;
+        margin-right: 5px;
+    }
+    
+    .radio-group {
+        display: flex;
+        gap: 15px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+    
+    .radio-group label {
+        display: inline-flex;
+        align-items: center;
+        cursor: pointer;
+        color: var(--text-light);
+    }
+    
+    #map {
+        height: 400px;
+        width: 100%;
+        border-radius: 8px;
+        margin-bottom: 15px;
+    }
+    
+    .section-title {
+        font-size: 1.2em;
+        font-weight: 600;
+        margin-top: 25px;
+        margin-bottom: 10px;
+        border-bottom: 2px solid var(--primary);
+        padding-bottom: 5px;
+        color: var(--primary);
+    }
+    
+    .form-section {
+        border: 1px solid var(--border-color);
+        padding: 20px;
+        border-radius: 12px;
+        margin-bottom: 20px;
+    }
+
+    /* Price Preview */
+    .price-preview {
+        background-color: var(--bg-light);
+        padding: 15px;
+        border-radius: 8px;
+        margin-top: 20px;
+    }
+    
+    .price-preview h3 {
+        margin-top: 0;
+        margin-bottom: 10px;
+        color: var(--primary);
+    }
+    
+    .price-preview p {
+        margin: 5px 0;
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.9em;
+    }
+    
+    .price-preview p strong {
+        color: var(--text-dark);
+    }
+    
+    .price-preview .total {
+        font-size: 1.2em;
+        font-weight: 600;
+        color: var(--success);
+        border-top: 1px solid var(--border-color);
+        padding-top: 10px;
+        margin-top: 10px;
+    }
+    
+    .price-preview .total strong {
+        color: var(--success);
+    }
+
+    /* Buttons */
+    .btn {
+        display: inline-block;
+        width: 100%;
+        padding: 12px;
+        border: none;
+        border-radius: 8px;
+        font-size: 1em;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.3s;
+        text-align: center;
+    }
+
+    .btn-primary {
+        background-color: var(--btn-primary-bg);
+        color: var(--text-light);
+    }
+
+    .btn-primary:hover {
+        background-color: var(--btn-primary-hover-bg);
+    }
+    
+    .btn-secondary {
+        background-color: var(--secondary);
+        color: var(--text-light);
+    }
+    
+    .btn-secondary:hover {
+        background-color: #5a6268;
+    }
+    
+    /* Utility classes */
+    .text-center { text-align: center; }
+    .hidden { display: none; }
+    
+    /* Message Box */
+    #message-box {
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 15px 30px;
+        border-radius: 8px;
+        color: #fff;
+        font-weight: 500;
+        z-index: 1000;
+        display: none;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        transition: opacity 0.5s ease-in-out;
+    }
+
+    #message-box.success { background-color: var(--success); }
+    #message-box.error { background-color: var(--danger); }
+    #message-box.show { display: block; opacity: 1; }
+    
+    /* Loading state for buttons */
+    .btn.loading {
+        position: relative;
+        pointer-events: none;
+        color: transparent !important;
+        min-width: 120px; /* Prevent button from shrinking */
+    }
+
+    .btn.loading::after {
+        content: '';
+        position: absolute;
+        width: 16px;
+        height: 16px;
+        top: 50%;
+        left: 50%;
+        margin-left: -8px;
+        margin-top: -8px;
+        border: 2px solid #fff;
+        border-top-color: transparent;
+        border-radius: 50%;
+        animation: spin 1s ease-in-out infinite;
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+    
+    /* Responsive Design */
+    @media (max-width: 768px) {
+        .container {
+            margin: 10px;
+            padding: 15px;
+        }
+    }
+</style>
+<body>
+
+    <div class="container">
+        <div class="logo">
+            <img src="https://firebasestorage.googleapis.com/v0/b/fika-connect-5f844.appspot.com/o/fika%20logo.png?alt=media&token=e11c6d36-8c9e-4a6c-9418-4e1762c2f7b8" alt="FikaConnect Logo">
+        </div>
+        <h1>Book a New Delivery</h1>
+        
+        <form id="bookingForm">
+            
+            <!-- Delivery Type -->
+            <div class="form-section">
+                <h2 class="section-title">Delivery Type</h2>
+                <div class="form-group radio-group">
+                    <input type="radio" id="directDelivery" name="deliveryType" value="direct">
+                    <label for="directDelivery">Direct Delivery</label>
+                    <input type="radio" id="collectionPoint" name="deliveryType" value="collection">
+                    <label for="collectionPoint">Collection Point</label>
+                </div>
+            </div>
+
+            <!-- Direct Delivery Section -->
+            <div id="directDeliverySection" class="form-section hidden">
+                <h2 class="section-title">Locations</h2>
+                <div id="map"></div>
+                <div class="form-group">
+                    <label for="pickupLocation">Pickup Address</label>
+                    <input type="text" id="pickupLocation" placeholder="Enter pickup address" required>
+                </div>
+                <div class="form-group">
+                    <label for="dropoffLocation">Drop-off Address</label>
+                    <input type="text" id="dropoffLocation" placeholder="Enter drop-off address" required>
+                </div>
+            </div>
+
+            <!-- Collection Point Section -->
+            <div id="collectionPointsSection" class="form-section hidden">
+                <h2 class="section-title">Collection Points</h2>
+                <div class="form-group">
+                    <label for="pickupPoint">Select Pickup Point</label>
+                    <select id="pickupPoint" required></select>
+                </div>
+                <div class="form-group">
+                    <label for="dropoffPoint">Select Drop-off Point</label>
+                    <select id="dropoffPoint" required></select>
+                </div>
+            </div>
+
+            <!-- Package Details Section -->
+            <div class="form-section">
+                <h2 class="section-title">Package Details</h2>
+                <div class="form-group">
+                    <label for="packageDescription">Package Description</label>
+                    <textarea id="packageDescription" rows="3" placeholder="e.g., box of clothes, documents" required></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="packageWeight">Approximate Weight (kg)</label>
+                    <input type="number" id="packageWeight" min="0.1" step="0.1" placeholder="e.g., 2.5" required>
+                </div>
+                <div class="form-group">
+                    <label for="packageSize">Package Size</label>
+                    <select id="packageSize" required>
+                        <option value="small">Small (0-5kg)</option>
+                        <option value="medium">Medium (5-15kg)</option>
+                        <option value="large">Large (15-25kg)</option>
+                        <option value="extra-large">Extra Large (>25kg)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="isFragile">Is the item fragile?</label>
+                    <div class="radio-group">
+                        <input type="radio" id="fragileYes" name="isFragile" value="true">
+                        <label for="fragileYes">Yes</label>
+                        <input type="radio" id="fragileNo" name="isFragile" value="false" checked>
+                        <label for="fragileNo">No</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recipient & Payment Details -->
+            <div class="form-section">
+                <h2 class="section-title">Recipient & Payment</h2>
+                <div class="form-group">
+                    <label for="recipientName">Recipient's Name</label>
+                    <input type="text" id="recipientName" placeholder="Recipient's Name" required>
+                </div>
+                <div class="form-group">
+                    <label for="recipientPhone">Recipient's Phone Number</label>
+                    <input type="tel" id="recipientPhone" placeholder="e.g., +256771234567" required>
+                </div>
+                <div class="form-group">
+                    <label for="paymentMethod">Payment Method</label>
+                    <select id="paymentMethod" required>
+                        <option value="Cash on Delivery">Cash on Delivery</option>
+                        <option value="Mobile Money">Mobile Money</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Price Preview -->
+            <div id="pricePreview" class="price-preview hidden">
+                <h3>Price Breakdown</h3>
+                <p><strong>Total Fare:</strong> UGX <span id="previewTotalFare">0</span></p>
+                <p><strong>Commission:</strong> UGX <span id="previewCommission">0</span></p>
+                <p><strong>Driver Payout:</strong> UGX <span id="previewDriverPayout">0</span></p>
+            </div>
+            
+            <button type="submit" id="bookBtn" class="btn btn-primary">Book Delivery</button>
+        </form>
+
+        <a href="sender-dashboard.html" class="btn btn-secondary" style="margin-top: 15px;">Go Back to Dashboard</a>
+    </div>
+
+    <div id="message-box"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, doc, getDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+        import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+        // Firebase configuration and initialization
+        const firebaseConfig = {
+            apiKey: "AIzaSyDq3uO76nnqqPgPaFfXpOTEnFSXRqXneWU",
+            authDomain: "fika-connect-5f844.firebaseapp.com",
+            projectId: "fika-connect-5f844",
+            storageBucket: "fika-connect-5f844.appspot.com",
+            messagingSenderId: "492360448361",
+            appId: "1:492360448361:web:4ab28b2b9828371d4b2f4a"
+        };
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        // DOM elements
+        const form = document.getElementById('bookingForm');
+        const mapElement = document.getElementById('map');
+        const directDeliveryRadio = document.getElementById('directDelivery');
+        const collectionPointRadio = document.getElementById('collectionPoint');
+        const directDeliverySection = document.getElementById('directDeliverySection');
+        const collectionPointsSection = document.getElementById('collectionPointsSection');
+        const pickupPointSelect = document.getElementById('pickupPoint');
+        const dropoffPointSelect = document.getElementById('dropoffPoint');
+        const pickupLocationInput = document.getElementById('pickupLocation');
+        const dropoffLocationInput = document.getElementById('dropoffLocation');
+        const messageBox = document.getElementById('message-box');
+        const pricePreview = document.getElementById('pricePreview');
+        const bookBtn = document.getElementById('bookBtn');
+        const packageWeightInput = document.getElementById('packageWeight');
+
+        // Global variables
+        let map;
+        let pickupMarker, dropoffMarker;
+        let routingControl;
+        let senderId = null;
+        let senderName = null;
+        let allCollectionPoints = [];
+
+        /**
+         * Initializes the map and sets up event listeners.
+         */
+        function initMap() {
+            map = L.map(mapElement).setView([0.347596, 32.582520], 13); // Centered on Kampala
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+            map.on('click', function(e) {
+                if (pickupMarker && !dropoffMarker) {
+                    setDropoffMarker(e.latlng);
+                } else {
+                    setPickupMarker(e.latlng);
+                }
+            });
+        }
+        
+        /**
+         * Adds a marker and updates the corresponding input field.
+         * @param {L.LatLng} latlng - The latitude and longitude object.
+         * @param {string} type - 'pickup' or 'dropoff'.
+         */
+        function addMarker(latlng, type) {
+            const marker = L.marker(latlng, { draggable: true });
+            marker.addTo(map);
+            
+            marker.on('dragend', function() {
+                updateAddressFromLatLng(marker.getLatLng(), type);
+                updateRouteAndPrice();
+            });
+            
+            return marker;
+        }
+
+        /**
+         * Sets the pickup marker and fetches the address.
+         * @param {L.LatLng} latlng - The latitude and longitude object.
+         */
+        function setPickupMarker(latlng) {
+            if (pickupMarker) map.removeLayer(pickupMarker);
+            pickupMarker = addMarker(latlng, 'pickup');
+            updateAddressFromLatLng(latlng, 'pickup');
+        }
+
+        /**
+         * Sets the drop-off marker and fetches the address.
+         * @param {L.LatLng} latlng - The latitude and longitude object.
+         */
+        function setDropoffMarker(latlng) {
+            if (dropoffMarker) map.removeLayer(dropoffMarker);
+            dropoffMarker = addMarker(latlng, 'dropoff');
+            updateAddressFromLatLng(latlng, 'dropoff');
+            updateRouteAndPrice();
+        }
+
+        /**
+         * Updates the address input from marker coordinates using a reverse geocoding service.
+         * @param {L.LatLng} latlng - The latitude and longitude object.
+         * @param {string} type - 'pickup' or 'dropoff'.
+         */
+        async function updateAddressFromLatLng(latlng, type) {
+            const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latlng.lat}&lon=${latlng.lng}`;
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                const address = data.display_name || 'Address not found';
+                if (type === 'pickup') {
+                    pickupLocationInput.value = address;
+                    pickupLocationInput.dataset.lat = latlng.lat;
+                    pickupLocationInput.dataset.lng = latlng.lng;
+                } else {
+                    dropoffLocationInput.value = address;
+                    dropoffLocationInput.dataset.lat = latlng.lat;
+                    dropoffLocationInput.dataset.lng = latlng.lng;
+                }
+            } catch (error) {
+                console.error("Error fetching address:", error);
+            }
+        }
+        
+        /**
+         * Updates the route on the map and calculates the price.
+         */
+        function updateRouteAndPrice() {
+            if (routingControl) {
+                map.removeControl(routingControl);
+            }
+            if (pickupMarker && dropoffMarker) {
+                const waypoints = [
+                    L.latLng(pickupMarker.getLatLng().lat, pickupMarker.getLatLng().lng),
+                    L.latLng(dropoffMarker.getLatLng().lat, dropoffMarker.getLatLng().lng)
+                ];
+
+                routingControl = L.Routing.control({
+                    waypoints: waypoints,
+                    router: L.Routing.osrmv1({
+                        serviceUrl: `https://router.project-osrm.org/route/v1`
+                    }),
+                    show: false,
+                    addWaypoints: false,
+                    routeWhileDragging: false,
+                    fitSelectedRoutes: true
+                }).addTo(map);
+
+                routingControl.on('routesfound', function(e) {
+                    const route = e.routes[0];
+                    const distanceKm = route.summary.totalDistance / 1000;
+                    calculateAndDisplayFare(distanceKm);
+                });
+            }
+        }
+
+        /**
+         * Calculates the total fare and commission.
+         * @param {number} distance - The distance in kilometers.
+         */
+        function calculateAndDisplayFare(distance) {
+            const weight = parseFloat(packageWeightInput.value) || 0;
+            const baseFare = 5000; // Base fare in UGX
+            const perKmRate = 1000; // UGX per km
+            const perKgRate = 500; // UGX per kg
+
+            const totalFare = baseFare + (distance * perKmRate) + (weight * perKgRate);
+            const commissionRate = 0.10; // 10%
+            const commission = totalFare * commissionRate;
+            const driverPayout = totalFare - commission;
+
+            document.getElementById('previewTotalFare').textContent = totalFare.toLocaleString();
+            document.getElementById('previewCommission').textContent = commission.toLocaleString();
+            document.getElementById('previewDriverPayout').textContent = driverPayout.toLocaleString();
+
+            pricePreview.classList.remove('hidden');
+        }
+
+        /**
+         * Shows a custom message box.
+         * @param {string} message - The message to display.
+         * @param {string} type - 'success' or 'error'.
+         */
+        function showMessage(message, type) {
+            messageBox.textContent = message;
+            messageBox.className = `show ${type}`;
+            setTimeout(() => {
+                messageBox.classList.remove('show');
+            }, 3000);
+        }
+
+        /**
+         * Fetches and populates the collection points dropdowns.
+         */
+        async function populateCollectionPoints() {
+            try {
+                const querySnapshot = await getDocs(collection(db, "collection-points"));
+                allCollectionPoints = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+                allCollectionPoints.forEach(point => {
+                    const option = document.createElement('option');
+                    option.value = point.id;
+                    option.textContent = point.name;
+                    pickupPointSelect.appendChild(option);
+                    dropoffPointSelect.appendChild(option.cloneNode(true));
+                });
+            } catch (error) {
+                console.error("Error fetching collection points:", error);
+                showMessage("Failed to load collection points.", 'error');
+            }
+        }
+        
+        /**
+         * Handles the logic for showing/hiding sections based on delivery type.
+         */
+        function handleDeliveryTypeChange() {
+            if (directDeliveryRadio.checked) {
+                directDeliverySection.classList.remove('hidden');
+                collectionPointsSection.classList.add('hidden');
+                initMap();
+            } else if (collectionPointRadio.checked) {
+                directDeliverySection.classList.add('hidden');
+                collectionPointsSection.classList.remove('hidden');
+                if (map) map.remove();
+                if (routingControl) map.removeControl(routingControl);
+            }
+            updatePricePreview();
+        }
+
+        /**
+         * Updates the price preview based on the current form inputs.
+         */
+        function updatePricePreview() {
+            if (directDeliveryRadio.checked) {
+                // Price for direct delivery is calculated by distance, handled by updateRouteAndPrice
+                if (pickupMarker && dropoffMarker && packageWeightInput.value) {
+                    pricePreview.classList.remove('hidden');
+                } else {
+                    pricePreview.classList.add('hidden');
+                }
+            } else if (collectionPointRadio.checked) {
+                // For collection points, we can use a fixed price for simplicity or distance
+                const pickupPoint = allCollectionPoints.find(p => p.id === pickupPointSelect.value);
+                const dropoffPoint = allCollectionPoints.find(p => p.id === dropoffPointSelect.value);
+
+                if (pickupPoint && dropoffPoint && packageWeightInput.value) {
+                    const distance = calculateDistance(pickupPoint.lat, pickupPoint.lng, dropoffPoint.lat, dropoffPoint.lng);
+                    calculateAndDisplayFare(distance);
+                } else {
+                    pricePreview.classList.add('hidden');
+                }
+            }
+        }
+
+        /**
+         * Calculates the distance between two lat/lng points.
+         * @param {number} lat1 
+         * @param {number} lon1 
+         * @param {number} lat2 
+         * @param {number} lon2 
+         * @returns {number} Distance in kilometers.
+         */
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371; // Radius of the Earth in km
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = 
+                Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            const distance = R * c;
+            return distance;
+        }
+
+        // Event listeners
+        directDeliveryRadio.addEventListener('change', handleDeliveryTypeChange);
+        collectionPointRadio.addEventListener('change', handleDeliveryTypeChange);
+        
+        pickupLocationInput.addEventListener('change', updateRouteAndPrice);
+        dropoffLocationInput.addEventListener('change', updateRouteAndPrice);
+        packageWeightInput.addEventListener('input', updatePricePreview);
+        
+        pickupPointSelect.addEventListener('change', updatePricePreview);
+        dropoffPointSelect.addEventListener('change', updatePricePreview);
+        
+        // Form submission
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            if (!senderId) {
+                showMessage("You must be logged in to book a delivery.", 'error');
+                return;
+            }
+
+            bookBtn.classList.add('loading');
+            bookBtn.disabled = true;
+
+            let pickupData = {};
+            let dropoffData = {};
+            let deliveryDistanceKm = 0;
+            let deliveryType = '';
+
+            if (directDeliveryRadio.checked) {
+                deliveryType = 'Direct Delivery';
+                const pickupLat = parseFloat(pickupLocationInput.dataset.lat);
+                const pickupLng = parseFloat(pickupLocationInput.dataset.lng);
+                const dropoffLat = parseFloat(dropoffLocationInput.dataset.lat);
+                const dropoffLng = parseFloat(dropoffLocationInput.dataset.lng);
+
+                if (isNaN(pickupLat) || isNaN(dropoffLat)) {
+                    showMessage("Please select valid pickup and drop-off locations on the map.", 'error');
+                    bookBtn.classList.remove('loading');
+                    bookBtn.disabled = false;
+                    return;
+                }
+
+                deliveryDistanceKm = calculateDistance(pickupLat, pickupLng, dropoffLat, dropoffLng);
+
+                pickupData = {
+                    address: pickupLocationInput.value,
+                    lat: pickupLat,
+                    lng: pickupLng,
+                };
+                dropoffData = {
+                    address: dropoffLocationInput.value,
+                    lat: dropoffLat,
+                    lng: dropoffLng,
+                };
+
+            } else {
+                deliveryType = 'Collection Point';
+                const pickupPoint = allCollectionPoints.find(p => p.id === pickupPointSelect.value);
+                const dropoffPoint = allCollectionPoints.find(p => p.id === dropoffPointSelect.value);
+                
+                deliveryDistanceKm = calculateDistance(pickupPoint.lat, pickupPoint.lng, dropoffPoint.lat, dropoffPoint.lng);
+
+                pickupData = {
+                    id: pickupPoint.id,
+                    name: pickupPoint.name,
+                    lat: pickupPoint.lat,
+                    lng: pickupPoint.lng
+                };
+                dropoffData = {
+                    id: dropoffPoint.id,
+                    name: dropoffPoint.name,
+                    lat: dropoffPoint.lat,
+                    lng: dropoffPoint.lng
+                };
+            }
+            
+            const totalFare = parseFloat(document.getElementById('previewTotalFare').textContent.replace(/,/g, ''));
+            const commission = parseFloat(document.getElementById('previewCommission').textContent.replace(/,/g, ''));
+            const driverPayout = parseFloat(document.getElementById('previewDriverPayout').textContent.replace(/,/g, ''));
+            const isFragile = document.querySelector('input[name="isFragile"]:checked').value === 'true';
+
+            const bookingData = {
+                senderId: senderId,
+                senderDetails: {
+                    name: senderName
+                },
+                bookingTimestamp: new Date(),
+                deliveryType: deliveryType,
+                status: 'Pending Driver Assignment',
+                pickup: pickupData,
+                dropoff: dropoffData,
+                package: {
+                    description: document.getElementById('packageDescription').value,
+                    weight: parseFloat(document.getElementById('packageWeight').value),
+                    sizeCategory: document.getElementById('packageSize').value,
+                    fragile: isFragile,
+                },
+                recipientDetails: {
+                    name: document.getElementById('recipientName').value,
+                    phone: document.getElementById('recipientPhone').value,
+                },
+                fareDetails: {
+                    totalFare: totalFare,
+                    driverPayout: driverPayout,
+                    commission: commission,
+                },
+                paymentMethod: document.getElementById('paymentMethod').value,
+                paymentStatus: document.getElementById('paymentMethod').value === 'Cash on Delivery' ? 'Unpaid' : 'Pending',
+            };
+
+            try {
+                const docRef = await addDoc(collection(db, "deliveries"), bookingData);
+                showMessage(`Booking successful! Your booking ID is: ${docRef.id}`, 'success');
+                // Redirect the user to the new page after a short delay
+                setTimeout(() => {
+                     window.location.href = "sender-active-deliveries.html";
+                }, 2000);
+            } catch (e) {
+                console.error("Error adding document: ", e);
+                showMessage("An error occurred. Please try again.", 'error');
+            } finally {
+                bookBtn.classList.remove('loading');
+                bookBtn.disabled = false;
+            }
+        });
+
+        // Auth state listener to get the logged-in user's ID and name
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                senderId = user.uid;
+                const userDocRef = doc(db, "users", senderId);
+                const userDocSnap = await getDoc(userDocRef);
+                if (userDocSnap.exists()) {
+                    senderName = userDocSnap.data().name || user.displayName;
+                }
+            } else {
+                window.location.href = "login.html"; // Redirect to login if not authenticated
+            }
+        });
+
+        // Initial setup
+        handleDeliveryTypeChange(); // To set the initial state
+        populateCollectionPoints();
+
+    </script>
+</body>
+</html>

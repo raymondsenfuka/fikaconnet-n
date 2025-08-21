@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Driver Deliveries | FikaConnect</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: #f8f9fa;
+      margin: 0;
+      padding: 0;
+    }
+    header {
+      background: #4CAF50;
+      color: white;
+      padding: 15px;
+      text-align: center;
+    }
+    .container {
+      padding: 20px;
+    }
+    .delivery-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    .delivery-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .status {
+      padding: 5px 10px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: bold;
+      text-transform: capitalize;
+    }
+    .status-pending { background: #ffeeba; color: #856404; }
+    .status-accepted { background: #cce5ff; color: #004085; }
+    .status-in-transit { background: #d1ecf1; color: #0c5460; }
+    .status-delivered { background: #d4edda; color: #155724; }
+    .status-cancelled { background: #f8d7da; color: #721c24; }
+
+    .detail-item { margin: 6px 0; }
+    .action-buttons {
+      margin-top: 12px;
+      display: flex;
+      gap: 10px;
+    }
+    .action-buttons button {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .accept-btn { background: #28a745; color: white; }
+    .delivered-btn { background: #007bff; color: white; }
+    .confirm-payment-btn { background: #ff9800; color: white; }
+    .disabled-btn { background: #ccc; cursor: not-allowed; }
+
+    .payment-info {
+      margin-top: 10px;
+      padding: 10px;
+      background: #f1f1f1;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .payment-status-paid { color: green; font-weight: bold; }
+    .payment-status-pending { color: red; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <header>
+    <h2>Driver Deliveries</h2>
+  </header>
+  <div class="container">
+    <div id="deliveries-container"></div>
+    <p id="no-deliveries-message" style="display:none;">No deliveries assigned yet.</p>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { 
+      getFirestore, collection, query, where, onSnapshot, 
+      doc as firestoreDoc, updateDoc, getDoc, serverTimestamp 
+    } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDq3uO76nnqqPgPaFfXpOTEnFSXRqXneWU",
+      authDomain: "fika-connect-5f844.firebaseapp.com",
+      projectId: "fika-connect-5f844",
+      storageBucket: "fika-connect-5f844.appspot.com",
+      messagingSenderId: "492360448361",
+      appId: "1:492360448361:web:4ab28b2b9828371d4b2f4a"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    const deliveriesContainer = document.getElementById("deliveries-container");
+    const noDeliveriesMessage = document.getElementById("no-deliveries-message");
+
+    let CURRENT_DRIVER_ID = null;
+
+    function renderDeliveryCard(docSnap) {
+      const data = docSnap.data();
+      const cardId = `delivery-${docSnap.id}`;
+      let card = document.getElementById(cardId);
+
+      if (!card) {
+        card = document.createElement("div");
+        card.id = cardId;
+        card.className = "delivery-card";
+        deliveriesContainer.appendChild(card);
+      }
+
+      const statusClass = `status-${data.status.replace(/\s+/g, '-').toLowerCase()}`;
+      const paymentMethod = data.paymentMethod || "cash_on_delivery";
+      const paymentStatus = data.paymentStatus || "pending";
+
+      card.innerHTML = `
+        <div class="delivery-header">
+          <h3>Booking ID: ${docSnap.id}</h3>
+          <span class="status ${statusClass}">${data.status}</span>
+        </div>
+        <div class="detail-item"><strong>Pickup:</strong> ${data.pickup?.address || data.pickup?.name || "N/A"}</div>
+        <div class="detail-item"><strong>Drop-off:</strong> ${data.dropoff?.address || data.dropoff?.name || "N/A"}</div>
+        <div class="detail-item"><strong>Recipient:</strong> ${data.recipient?.name || "N/A"} (${data.recipient?.phone || "N/A"})</div>
+        <div class="detail-item"><strong>Package:</strong> ${data.package?.description || "N/A"} (${data.package?.weight || "N/A"} kg)</div>
+        <div class="detail-item"><strong>Fare:</strong> UGX ${data.fareDetails?.totalFare?.toLocaleString() || "N/A"}</div>
+        
+        <div class="payment-info">
+          <strong>Payment Method:</strong> ${paymentMethod === "cash_on_delivery" ? "Cash on Delivery" : "Mobile Money"} <br>
+          <strong>Status:</strong> 
+            ${paymentStatus === "paid" 
+              ? `<span class="payment-status-paid">Paid ${data.paidAt ? "on " + new Date(data.paidAt.seconds*1000).toLocaleString() : ""}</span>` 
+              : `<span class="payment-status-pending">Pending</span>`}
+        </div>
+
+        <div class="action-buttons">
+          <button class="accept-btn" data-booking-id="${docSnap.id}" ${data.status !== "Pending Driver Assignment" ? "disabled class='disabled-btn'" : ""}>Accept</button>
+          <button class="delivered-btn" data-booking-id="${docSnap.id}" ${data.status !== "In Transit" ? "disabled class='disabled-btn'" : ""}>Mark Delivered</button>
+          <button class="confirm-payment-btn" data-booking-id="${docSnap.id}" ${!(data.status === "Delivered" && paymentStatus === "pending") ? "disabled class='disabled-btn'" : ""}>Confirm Payment</button>
+        </div>
+      `;
+    }
+
+    function fetchDriverDeliveries(driverId) {
+      const q = query(collection(db, "deliveries"), where("driverId", "==", driverId));
+      onSnapshot(q, (snapshot) => {
+        deliveriesContainer.innerHTML = "";
+        if (snapshot.empty) {
+          noDeliveriesMessage.style.display = "block";
+          return;
+        }
+        noDeliveriesMessage.style.display = "none";
+        snapshot.forEach(docSnap => {
+          renderDeliveryCard(docSnap);
+        });
+      });
+    }
+
+    document.addEventListener("click", async (e) => {
+      if (e.target.classList.contains("accept-btn")) {
+        const bookingId = e.target.dataset.bookingId;
+        const ref = firestoreDoc(db, "deliveries", bookingId);
+        await updateDoc(ref, { status: "In Transit" });
+      }
+
+      if (e.target.classList.contains("delivered-btn")) {
+        const bookingId = e.target.dataset.bookingId;
+        const ref = firestoreDoc(db, "deliveries", bookingId);
+        await updateDoc(ref, { status: "Delivered" });
+      }
+
+      if (e.target.classList.contains("confirm-payment-btn")) {
+        const bookingId = e.target.dataset.bookingId;
+        if (confirm("Confirm you have received payment for this delivery?")) {
+          const ref = firestoreDoc(db, "deliveries", bookingId);
+          await updateDoc(ref, {
+            paymentStatus: "paid",
+            paidAt: serverTimestamp()
+          });
+          alert("Payment marked as received.");
+        }
+      }
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        CURRENT_DRIVER_ID = user.uid;
+        fetchDriverDeliveries(CURRENT_DRIVER_ID);
+      } else {
+        window.location.href = "login.html";
+      }
+    });
+  </script>
+</body>
+</html>
